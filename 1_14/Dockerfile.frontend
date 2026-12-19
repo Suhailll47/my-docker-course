@@ -1,1 +1,31 @@
-# use here COPY 1_12 .
+FROM ubuntu:24.04
+
+# Install curl, xz-utils, and ca-certificates (needed to download Node)
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils && rm -rf /var/lib/apt/lists/*
+
+# Download and install Node.js 16.20.2 directly (includes npm)
+ENV NODE_VERSION=16.20.2
+RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+    -o /tmp/node.tar.xz \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+    && rm /tmp/node.tar.xz \
+    && node -v && npm -v
+
+WORKDIR /usr/src/app
+
+# Copy package files from 1_12 (context is parent directory)
+COPY 1_12/package*.json ./
+RUN npm install
+
+# Copy the rest of the frontend source
+COPY 1_12 .
+
+# Set the backend URL at build time
+ENV REACT_APP_BACKEND_URL=http://localhost:8080
+
+# Build static files and install serve
+RUN npm run build
+RUN npm install -g serve
+
+EXPOSE 5001
+CMD ["serve", "-s", "build", "-l", "5001"]
